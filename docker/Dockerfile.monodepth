@@ -1,0 +1,18 @@
+# Monodepth (Godard et al. 2017) GPU inference for CNN-SVO offline mode.
+# Produces <seqdir>/depth/depth_<i>.npy (float64 depth in metres, camera-yaml size) for every image,
+# replicating monodepth-cpp (CNN-SVO's online mode): 512x256 resize, flip post-processing,
+# resize back, depth = 0.3128 / (disp + 1e-5).
+# TF 1.x official wheels do not support Ampere (sm_86): use NVIDIA's TF1 build.
+# Build (context = docker/):
+#   docker build -t osrr/yan99033__cnn-svo:monodepth -f docker/Dockerfile.monodepth docker
+# Run:
+#   docker run --rm --gpus all -v <data>:/data osrr/yan99033__cnn-svo:monodepth \
+#     python /opt/infer_depth.py /data/sequences/04 /data/model/model_city2kitti_resnet 1216 370
+FROM nvcr.io/nvidia/tensorflow:23.03-tf1-py3
+RUN pip install --no-cache-dir opencv-python-headless==4.5.5.64
+# Upstream Monodepth (model definition only), pinned
+RUN git clone https://github.com/mrharicot/monodepth.git /opt/monodepth && \
+    cd /opt/monodepth && git checkout b76bee4
+COPY monodepth/infer_depth.py /opt/infer_depth.py
+ENV PYTHONPATH=/opt/monodepth
+WORKDIR /opt
